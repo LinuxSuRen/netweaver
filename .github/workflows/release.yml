@@ -36,5 +36,7 @@ jobs:
           (cd dist && shasum -a 256 *.tar.gz > checksums.txt)
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.version || github.ref_name }}
+          target_commitish: ${{ github.sha }}
           files: dist/*
           generate_release_notes: true
