@@ -14,3 +14,16 @@ func TestAllowed(t *testing.T) {
 		t.Fatal("unexpected target outside allowlist")
 	}
 }
+
+func TestValidateLoopbackAllowsExampleSecrets(t *testing.T) {
+	c := Config{Listen: "127.0.0.1:8080", EnrollmentSecret: "change-me-in-production", OperatorToken: "change-me-operator"}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
+func TestValidateRejectsWeakSecretsOnNonLoopback(t *testing.T) {
+	c := Config{Listen: "0.0.0.0:8080", EnrollmentSecret: "short", OperatorToken: "short"}
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected weak secret rejection")
+	}
+}

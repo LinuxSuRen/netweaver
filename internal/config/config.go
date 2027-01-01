@@ -86,3 +86,29 @@ func Allowed(target string, rules []string) bool {
 	}
 	return false
 }
+
+func (c Config) Validate() error {
+	if c.Listen == "" {
+		return fmt.Errorf("listen is required")
+	}
+	host, _, err := net.SplitHostPort(c.Listen)
+	if err != nil {
+		return fmt.Errorf("listen: %w", err)
+	}
+	if !isLoopback(host) {
+		if len(c.EnrollmentSecret) < 16 || strings.Contains(c.EnrollmentSecret, "change-me") {
+			return fmt.Errorf("enrollment_secret must be replaced for non-loopback listen")
+		}
+		if len(c.OperatorToken) < 16 || strings.Contains(c.OperatorToken, "change-me") {
+			return fmt.Errorf("operator_token must be replaced for non-loopback listen")
+		}
+	}
+	return nil
+}
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}

@@ -25,6 +25,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if err := cfg.Validate(); err != nil {
+		log.Fatal(err)
+	}
 	st, err := store.Open(cfg.DataFile)
 	if err != nil {
 		log.Fatal(err)
