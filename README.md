@@ -21,6 +21,6 @@ go run ./cmd/netweaver -config configs/example.yaml
 - `GET /api/v1/logs`
 - `POST /api/v1/jobs/discover` with `{ "targets": ["127.0.0.1:22"] }`
 
-See `docs/architecture.md` for extension points. See `docs/roadmap.md` for verified capabilities and remaining gaps.
+State is persisted to `data/netweaver.json` by default with atomic replacement on updates. See `docs/architecture.md` for extension points. See `docs/roadmap.md` for verified capabilities and remaining gaps.
 
 Print the build version with `go run ./cmd/netweaver -version`. Release artifacts are produced automatically for version tags.
