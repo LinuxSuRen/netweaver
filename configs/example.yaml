@@ -1,0 +1,5 @@
+listen: 127.0.0.1:8080
+allowed_targets:
+  - 127.0.0.1/32
+  - 192.0.2.0/24
+probe_timeout_ms: 800
