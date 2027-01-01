@@ -2,12 +2,18 @@ package api
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"github.com/linuxsuren/netweaver/internal/discovery"
 	"github.com/linuxsuren/netweaver/internal/model"
 	"github.com/linuxsuren/netweaver/internal/store"
 	"net/http"
+	"strings"
+	"sync"
 	"time"
 )
 
@@ -15,8 +21,11 @@ import (
 var assets embed.FS
 
 type Server struct {
-	Store   *store.Store
-	Scanner discovery.Scanner
+	Store            *store.Store
+	Scanner          discovery.Scanner
+	EnrollmentSecret string
+	nonceMu          sync.Mutex
+	seenNonces       map[string]time.Time
 }
 
 func (s *Server) Handler() http.Handler {
@@ -25,6 +34,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/topology", func(w http.ResponseWriter, r *http.Request) { write(w, s.Store.Topology()) })
 	mux.HandleFunc("/api/v1/logs", func(w http.ResponseWriter, r *http.Request) { write(w, s.Store.Events()) })
 	mux.HandleFunc("/api/v1/jobs", func(w http.ResponseWriter, r *http.Request) { write(w, s.Store.Jobs()) })
+	mux.HandleFunc("/api/v1/agents", func(w http.ResponseWriter, r *http.Request) { write(w, s.Store.Agents()) })
+	mux.HandleFunc("/api/v1/agents/register", s.registerAgent)
 	mux.HandleFunc("/api/v1/jobs/discover", s.discover)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, assets, "dashboard.html")
@@ -65,4 +76,55 @@ func ptr(t time.Time) *time.Time { return &t }
 func write(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func (s *Server) registerAgent(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		ID, Address, Nonce, Signature string
+		Timestamp                     int64
+	}
+	if json.NewDecoder(r.Body).Decode(&req) != nil || req.ID == "" || req.Nonce == "" || req.Signature == "" || req.Timestamp == 0 {
+		http.Error(w, "invalid registration", http.StatusBadRequest)
+		return
+	}
+	if time.Since(time.Unix(req.Timestamp, 0)) > 5*time.Minute || time.Since(time.Unix(req.Timestamp, 0)) < -5*time.Minute {
+		http.Error(w, "registration expired", http.StatusUnauthorized)
+		return
+	}
+	s.nonceMu.Lock()
+	if s.seenNonces == nil {
+		s.seenNonces = map[string]time.Time{}
+	}
+	for k, t := range s.seenNonces {
+		if time.Since(t) > 10*time.Minute {
+			delete(s.seenNonces, k)
+		}
+	}
+	if _, ok := s.seenNonces[req.ID+"|"+req.Nonce]; ok {
+		s.nonceMu.Unlock()
+		http.Error(w, "nonce already used", http.StatusConflict)
+		return
+	}
+	s.nonceMu.Unlock()
+	mac := hmac.New(sha256.New, []byte(s.EnrollmentSecret))
+	mac.Write([]byte(strings.Join([]string{req.ID, req.Nonce, fmt.Sprint(req.Timestamp)}, "|")))
+	expected := hex.EncodeToString(mac.Sum(nil))
+	if !hmac.Equal([]byte(strings.ToLower(req.Signature)), []byte(expected)) {
+		http.Error(w, "invalid signature", http.StatusUnauthorized)
+		return
+	}
+	a := model.Agent{ID: req.ID, Address: req.Address, RegisteredAt: time.Now().UTC(), LastSeen: time.Now().UTC()}
+	if err := s.Store.RegisterAgent(a); err != nil {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
+	s.nonceMu.Lock()
+	s.seenNonces[req.ID+"|"+req.Nonce] = time.Now().UTC()
+	s.nonceMu.Unlock()
+	s.Store.Emit(model.Event{Time: time.Now().UTC(), Level: "info", Message: "agent registered: " + req.ID})
+	write(w, a)
 }

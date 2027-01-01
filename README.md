@@ -20,6 +20,8 @@ go run ./cmd/netweaver -config configs/example.yaml
 - `GET /api/v1/jobs`
 - `GET /api/v1/logs`
 - `POST /api/v1/jobs/discover` with `{ "targets": ["127.0.0.1:22"] }`
+- `POST /api/v1/agents/register` for explicitly enrolled agents
+- `GET /api/v1/agents`
 
 State is persisted to `data/netweaver.json` by default with atomic replacement on updates. See `docs/architecture.md` for extension points. See `docs/roadmap.md` for verified capabilities and remaining gaps.
 

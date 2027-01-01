@@ -2,7 +2,11 @@ package api
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"github.com/linuxsuren/netweaver/internal/discovery"
 	"github.com/linuxsuren/netweaver/internal/store"
 	"net/http"
@@ -36,5 +40,24 @@ func TestDiscoverRejectsOutOfScopeTarget(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 	if len(s.Store.Events()) == 0 {
 		t.Fatal("expected audit event")
+	}
+}
+
+func TestAgentRegistrationSignatureAndReplay(t *testing.T) {
+	secret := "test-secret"
+	s := &Server{Store: store.New(), EnrollmentSecret: secret}
+	ts := time.Now().Unix()
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(fmt.Sprintf("agent-1|nonce-1|%d", ts)))
+	body, _ := json.Marshal(map[string]any{"id": "agent-1", "address": "127.0.0.1", "nonce": "nonce-1", "timestamp": ts, "signature": hex.EncodeToString(mac.Sum(nil))})
+	rr := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/v1/agents/register", bytes.NewReader(body)))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("register status %d: %s", rr.Code, rr.Body.String())
+	}
+	rr = httptest.NewRecorder()
+	s.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/v1/agents/register", bytes.NewReader(body)))
+	if rr.Code != http.StatusConflict {
+		t.Fatalf("replay status %d", rr.Code)
 	}
 }

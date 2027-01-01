@@ -4,3 +4,5 @@ allowed_targets:
   - 192.0.2.0/24
 probe_timeout_ms: 800
 data_file: data/netweaver.json
+
+enrollment_secret: change-me-in-production

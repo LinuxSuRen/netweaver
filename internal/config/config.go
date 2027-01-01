@@ -9,10 +9,11 @@ import (
 )
 
 type Config struct {
-	Listen         string
-	AllowedTargets []string
-	ProbeTimeoutMs int
-	DataFile       string
+	Listen           string
+	AllowedTargets   []string
+	ProbeTimeoutMs   int
+	DataFile         string
+	EnrollmentSecret string
 }
 
 func Load(path string) (Config, error) {
@@ -20,7 +21,7 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	c := Config{Listen: "127.0.0.1:8080", ProbeTimeoutMs: 800, DataFile: "data/netweaver.json"}
+	c := Config{Listen: "127.0.0.1:8080", ProbeTimeoutMs: 800, DataFile: "data/netweaver.json", EnrollmentSecret: "change-me-in-production"}
 	section := ""
 	for _, raw := range strings.Split(string(b), "\n") {
 		line := strings.TrimSpace(raw)
@@ -48,6 +49,8 @@ func Load(path string) (Config, error) {
 			c.Listen = v
 		case "data_file":
 			c.DataFile = v
+		case "enrollment_secret":
+			c.EnrollmentSecret = v
 		case "probe_timeout_ms":
 			n, e := strconv.Atoi(v)
 			if e != nil {

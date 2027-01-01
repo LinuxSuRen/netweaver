@@ -10,19 +10,21 @@ import (
 )
 
 type snapshot struct {
-	Nodes  map[string]model.Node `json:"nodes"`
-	Events []model.Event         `json:"events"`
-	Jobs   []model.Job           `json:"jobs"`
+	Nodes  map[string]model.Node  `json:"nodes"`
+	Events []model.Event          `json:"events"`
+	Jobs   []model.Job            `json:"jobs"`
+	Agents map[string]model.Agent `json:"agents"`
 }
 type Store struct {
 	mu     sync.RWMutex
 	nodes  map[string]model.Node
 	events []model.Event
 	jobs   []model.Job
+	agents map[string]model.Agent
 	file   string
 }
 
-func New() *Store { return &Store{nodes: map[string]model.Node{}} }
+func New() *Store { return &Store{nodes: map[string]model.Node{}, agents: map[string]model.Agent{}} }
 func Open(path string) (*Store, error) {
 	s := New()
 	s.file = path
@@ -43,6 +45,9 @@ func Open(path string) (*Store, error) {
 	if snap.Nodes != nil {
 		s.nodes = snap.Nodes
 	}
+	if snap.Agents != nil {
+		s.agents = snap.Agents
+	}
 	s.events = snap.Events
 	s.jobs = snap.Jobs
 	return s, nil
@@ -51,10 +56,12 @@ func (s *Store) persistLocked() error {
 	if s.file == "" {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(s.file), 0755); err != nil {
-		return err
+	if dir := filepath.Dir(s.file); dir != "." {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return err
+		}
 	}
-	b, err := json.MarshalIndent(snapshot{Nodes: s.nodes, Events: s.events, Jobs: s.jobs}, "", "  ")
+	b, err := json.MarshalIndent(snapshot{Nodes: s.nodes, Events: s.events, Jobs: s.jobs, Agents: s.agents}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -103,4 +110,22 @@ func (s *Store) Jobs() []model.Job {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return append([]model.Job(nil), s.jobs...)
+}
+func (s *Store) RegisterAgent(a model.Agent) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.agents[a.ID]; ok {
+		return fmt.Errorf("agent %q already registered", a.ID)
+	}
+	s.agents[a.ID] = a
+	return s.persistLocked()
+}
+func (s *Store) Agents() []model.Agent {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]model.Agent, 0, len(s.agents))
+	for _, a := range s.agents {
+		out = append(out, a)
+	}
+	return out
 }
