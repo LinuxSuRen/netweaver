@@ -11,6 +11,7 @@ import (
 	"github.com/linuxsuren/netweaver/internal/discovery"
 	"github.com/linuxsuren/netweaver/internal/model"
 	"github.com/linuxsuren/netweaver/internal/store"
+	"github.com/linuxsuren/netweaver/internal/version"
 	"net/http"
 	"strings"
 	"sync"
@@ -39,6 +40,7 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		fmt.Fprintf(w, "netweaver_http_requests_total %d\nnetweaver_discovery_jobs_total %d\n", s.requests.Load(), s.discoveries.Load())
 	})
+	mux.HandleFunc("/api/v1/version", func(w http.ResponseWriter, r *http.Request) { write(w, map[string]string{"version": version.String()}) })
 	mux.HandleFunc("/api/v1/health", func(w http.ResponseWriter, r *http.Request) { write(w, map[string]string{"status": "ok"}) })
 	mux.HandleFunc("/api/v1/topology", func(w http.ResponseWriter, r *http.Request) { write(w, s.Store.Topology()) })
 	mux.HandleFunc("/api/v1/logs", func(w http.ResponseWriter, r *http.Request) { write(w, s.Store.Events()) })

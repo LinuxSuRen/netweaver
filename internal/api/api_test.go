@@ -108,3 +108,12 @@ func TestDiscoverAPIRequiresTokenWhenConfigured(t *testing.T) {
 		t.Fatalf("status %d", rr.Code)
 	}
 }
+
+func TestVersionEndpoint(t *testing.T) {
+	s := &Server{Store: store.New()}
+	rr := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/v1/version", nil))
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "version") {
+		t.Fatalf("version response: %s", rr.Body.String())
+	}
+}
