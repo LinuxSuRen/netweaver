@@ -2,7 +2,7 @@
 
 ## Current release
 
-`v0.6.0` adds approval-token-gated agent revocation with persisted revoked identities. `v0.5.0` added HMAC-signed agent enrollment with timestamp validation, replay protection, audit logging, and persistence. `v0.4.0` added restart-safe JSON persistence with atomic writes and recovery tests. The previous release added reproducible version output and a tag-driven multi-platform release workflow. The verified local build and tests run on macOS. GitHub Actions validates Linux CI and release artifacts.
+`v0.7.0` adds an embedded SVG topology graph with live refresh and accessible empty-state rendering. `v0.6.0` added approval-token-gated agent revocation with persisted revoked identities. `v0.5.0` added HMAC-signed agent enrollment with timestamp validation, replay protection, audit logging, and persistence. `v0.4.0` added restart-safe JSON persistence with atomic writes and recovery tests. The previous release added reproducible version output and a tag-driven multi-platform release workflow. The verified local build and tests run on macOS. GitHub Actions validates Linux CI and release artifacts.
 
 ## Capability matrix
 
@@ -14,7 +14,7 @@
 | Plugin registry | Implemented | registry tests | signed bundles and lifecycle isolation |
 | Agent enrollment | Minimal | signature, expiry, replay and revocation tests | durable key rotation and external policy backend |
 | Approval gate | Minimal | gate tests | operator identity and policy backend |
-| Web UI | Minimal | embedded dashboard | interactive graph and job controls |
+| Web UI | Minimal | embedded SVG graph and live refresh | interactive graph, filters and job controls |
 | CI | Implemented | `.github/workflows/ci.yml` | coverage thresholds |
 | Releases | Implemented | `.github/workflows/release.yml` | container publishing and SBOM |
 
