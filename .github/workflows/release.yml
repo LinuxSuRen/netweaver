@@ -3,6 +3,11 @@ on:
   push:
     tags: ['v*.*.*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: Release version, for example v0.3.0
+        required: true
+        default: v0.3.0
 permissions:
   contents: write
 jobs:
@@ -17,7 +22,7 @@ jobs:
         run: go test ./...
       - name: Build archives
         env:
-          VERSION: ${{ github.ref_name }}
+          VERSION: ${{ inputs.version || github.ref_name }}
         run: |
           set -euo pipefail
           mkdir -p dist
