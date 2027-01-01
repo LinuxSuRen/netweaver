@@ -11,6 +11,7 @@ import (
 	"github.com/linuxsuren/netweaver/internal/store"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -79,5 +80,14 @@ func TestAgentRevocationRequiresApproval(t *testing.T) {
 	}
 	if !s.Store.IsRevoked("agent-x") {
 		t.Fatal("agent not revoked")
+	}
+}
+
+func TestMetrics(t *testing.T) {
+	s := &Server{Store: store.New()}
+	rr := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "netweaver_http_requests_total 1") {
+		t.Fatalf("metrics: %d %s", rr.Code, rr.Body.String())
 	}
 }

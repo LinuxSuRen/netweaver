@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -27,10 +28,16 @@ type Server struct {
 	OperatorToken    string
 	nonceMu          sync.Mutex
 	seenNonces       map[string]time.Time
+	requests         atomic.Uint64
+	discoveries      atomic.Uint64
 }
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+		fmt.Fprintf(w, "netweaver_http_requests_total %d\nnetweaver_discovery_jobs_total %d\n", s.requests.Load(), s.discoveries.Load())
+	})
 	mux.HandleFunc("/api/v1/health", func(w http.ResponseWriter, r *http.Request) { write(w, map[string]string{"status": "ok"}) })
 	mux.HandleFunc("/api/v1/topology", func(w http.ResponseWriter, r *http.Request) { write(w, s.Store.Topology()) })
 	mux.HandleFunc("/api/v1/logs", func(w http.ResponseWriter, r *http.Request) { write(w, s.Store.Events()) })
@@ -42,9 +49,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, assets, "dashboard.html")
 	})
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.requests.Add(1); mux.ServeHTTP(w, r) })
 }
 func (s *Server) discover(w http.ResponseWriter, r *http.Request) {
+	s.discoveries.Add(1)
 	if r.Method != "POST" {
 		http.Error(w, "method not allowed", 405)
 		return
