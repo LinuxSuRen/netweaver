@@ -91,3 +91,20 @@ func TestMetrics(t *testing.T) {
 		t.Fatalf("metrics: %d %s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestDiscoverAPIRequiresTokenWhenConfigured(t *testing.T) {
+	s := &Server{Store: store.New(), Scanner: discovery.Scanner{Rules: []string{"127.0.0.1/32"}}, APIToken: "api-secret"}
+	body, _ := json.Marshal(map[string][]string{"targets": {"127.0.0.1:1"}})
+	rr := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/v1/jobs/discover", bytes.NewReader(body)))
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("status %d", rr.Code)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/jobs/discover", bytes.NewReader(body))
+	req.Header.Set("X-API-Token", "api-secret")
+	rr = httptest.NewRecorder()
+	s.Handler().ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status %d", rr.Code)
+	}
+}

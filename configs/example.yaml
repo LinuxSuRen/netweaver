@@ -7,3 +7,5 @@ data_file: data/netweaver.json
 
 enrollment_secret: change-me-in-production
 operator_token: change-me-operator
+# api_token can be set to protect mutating discovery requests
+api_token: ""

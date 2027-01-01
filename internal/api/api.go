@@ -26,6 +26,7 @@ type Server struct {
 	Scanner          discovery.Scanner
 	EnrollmentSecret string
 	OperatorToken    string
+	APIToken         string
 	nonceMu          sync.Mutex
 	seenNonces       map[string]time.Time
 	requests         atomic.Uint64
@@ -52,6 +53,10 @@ func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.requests.Add(1); mux.ServeHTTP(w, r) })
 }
 func (s *Server) discover(w http.ResponseWriter, r *http.Request) {
+	if s.APIToken != "" && r.Header.Get("X-API-Token") != s.APIToken {
+		http.Error(w, "api token required", http.StatusUnauthorized)
+		return
+	}
 	s.discoveries.Add(1)
 	if r.Method != "POST" {
 		http.Error(w, "method not allowed", 405)
