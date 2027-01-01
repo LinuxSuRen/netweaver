@@ -1,0 +1,33 @@
+name: release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - name: Test
+        run: go test ./...
+      - name: Build archives
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for target in "linux amd64" "linux arm64" "darwin arm64" "windows amd64"; do
+            set -- $target
+            GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w -X github.com/linuxsuren/netweaver/internal/version.Value=${VERSION}" -o "dist/netweaver-${VERSION}-${GOOS}-${GOARCH}" ./cmd/netweaver
+            tar -czf "dist/netweaver-${VERSION}-${GOOS}-${GOARCH}.tar.gz" -C dist "netweaver-${VERSION}-${GOOS}-${GOARCH}"
+            rm "dist/netweaver-${VERSION}-${GOOS}-${GOARCH}"
+          done
+          (cd dist && shasum -a 256 *.tar.gz > checksums.txt)
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
