@@ -61,3 +61,23 @@ func TestAgentRegistrationSignatureAndReplay(t *testing.T) {
 		t.Fatalf("replay status %d", rr.Code)
 	}
 }
+
+func TestAgentRevocationRequiresApproval(t *testing.T) {
+	s := &Server{Store: store.New(), OperatorToken: "operator"}
+	body, _ := json.Marshal(map[string]string{"id": "agent-x"})
+	rr := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/v1/agents/revoke", bytes.NewReader(body)))
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("status %d", rr.Code)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/agents/revoke", bytes.NewReader(body))
+	req.Header.Set("X-Approval-Token", "operator")
+	rr = httptest.NewRecorder()
+	s.Handler().ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status %d", rr.Code)
+	}
+	if !s.Store.IsRevoked("agent-x") {
+		t.Fatal("agent not revoked")
+	}
+}

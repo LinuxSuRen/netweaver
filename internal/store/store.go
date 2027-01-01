@@ -10,21 +10,25 @@ import (
 )
 
 type snapshot struct {
-	Nodes  map[string]model.Node  `json:"nodes"`
-	Events []model.Event          `json:"events"`
-	Jobs   []model.Job            `json:"jobs"`
-	Agents map[string]model.Agent `json:"agents"`
+	Nodes   map[string]model.Node  `json:"nodes"`
+	Events  []model.Event          `json:"events"`
+	Jobs    []model.Job            `json:"jobs"`
+	Agents  map[string]model.Agent `json:"agents"`
+	Revoked map[string]bool        `json:"revoked"`
 }
 type Store struct {
-	mu     sync.RWMutex
-	nodes  map[string]model.Node
-	events []model.Event
-	jobs   []model.Job
-	agents map[string]model.Agent
-	file   string
+	mu      sync.RWMutex
+	nodes   map[string]model.Node
+	events  []model.Event
+	jobs    []model.Job
+	agents  map[string]model.Agent
+	revoked map[string]bool
+	file    string
 }
 
-func New() *Store { return &Store{nodes: map[string]model.Node{}, agents: map[string]model.Agent{}} }
+func New() *Store {
+	return &Store{nodes: map[string]model.Node{}, agents: map[string]model.Agent{}, revoked: map[string]bool{}}
+}
 func Open(path string) (*Store, error) {
 	s := New()
 	s.file = path
@@ -48,6 +52,9 @@ func Open(path string) (*Store, error) {
 	if snap.Agents != nil {
 		s.agents = snap.Agents
 	}
+	if snap.Revoked != nil {
+		s.revoked = snap.Revoked
+	}
 	s.events = snap.Events
 	s.jobs = snap.Jobs
 	return s, nil
@@ -61,7 +68,7 @@ func (s *Store) persistLocked() error {
 			return err
 		}
 	}
-	b, err := json.MarshalIndent(snapshot{Nodes: s.nodes, Events: s.events, Jobs: s.jobs, Agents: s.agents}, "", "  ")
+	b, err := json.MarshalIndent(snapshot{Nodes: s.nodes, Events: s.events, Jobs: s.jobs, Agents: s.agents, Revoked: s.revoked}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -114,6 +121,9 @@ func (s *Store) Jobs() []model.Job {
 func (s *Store) RegisterAgent(a model.Agent) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.revoked[a.ID] {
+		return fmt.Errorf("agent %q is revoked", a.ID)
+	}
 	if _, ok := s.agents[a.ID]; ok {
 		return fmt.Errorf("agent %q already registered", a.ID)
 	}
@@ -129,3 +139,15 @@ func (s *Store) Agents() []model.Agent {
 	}
 	return out
 }
+
+func (s *Store) RevokeAgent(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.revoked == nil {
+		s.revoked = map[string]bool{}
+	}
+	s.revoked[id] = true
+	delete(s.agents, id)
+	return s.persistLocked()
+}
+func (s *Store) IsRevoked(id string) bool { s.mu.RLock(); defer s.mu.RUnlock(); return s.revoked[id] }

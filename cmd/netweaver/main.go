@@ -29,7 +29,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	srv := &api.Server{Store: st, Scanner: discovery.Scanner{Rules: cfg.AllowedTargets, Timeout: time.Duration(cfg.ProbeTimeoutMs) * time.Millisecond}, EnrollmentSecret: cfg.EnrollmentSecret}
+	srv := &api.Server{Store: st, Scanner: discovery.Scanner{Rules: cfg.AllowedTargets, Timeout: time.Duration(cfg.ProbeTimeoutMs) * time.Millisecond}, EnrollmentSecret: cfg.EnrollmentSecret, OperatorToken: cfg.OperatorToken}
 	log.Printf("netweaver listening on %s", cfg.Listen)
 	log.Fatal(http.ListenAndServe(cfg.Listen, srv.Handler()))
 }

@@ -14,6 +14,7 @@ type Config struct {
 	ProbeTimeoutMs   int
 	DataFile         string
 	EnrollmentSecret string
+	OperatorToken    string
 }
 
 func Load(path string) (Config, error) {
@@ -21,7 +22,7 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	c := Config{Listen: "127.0.0.1:8080", ProbeTimeoutMs: 800, DataFile: "data/netweaver.json", EnrollmentSecret: "change-me-in-production"}
+	c := Config{Listen: "127.0.0.1:8080", ProbeTimeoutMs: 800, DataFile: "data/netweaver.json", EnrollmentSecret: "change-me-in-production", OperatorToken: "change-me-operator"}
 	section := ""
 	for _, raw := range strings.Split(string(b), "\n") {
 		line := strings.TrimSpace(raw)
@@ -51,6 +52,8 @@ func Load(path string) (Config, error) {
 			c.DataFile = v
 		case "enrollment_secret":
 			c.EnrollmentSecret = v
+		case "operator_token":
+			c.OperatorToken = v
 		case "probe_timeout_ms":
 			n, e := strconv.Atoi(v)
 			if e != nil {

@@ -2,7 +2,7 @@
 
 ## Current release
 
-`v0.5.0` adds HMAC-signed agent enrollment with timestamp validation, replay protection, audit logging, and persistence. `v0.4.0` added restart-safe JSON persistence with atomic writes and recovery tests. The previous release added reproducible version output and a tag-driven multi-platform release workflow. The verified local build and tests run on macOS. GitHub Actions validates Linux CI and release artifacts.
+`v0.6.0` adds approval-token-gated agent revocation with persisted revoked identities. `v0.5.0` added HMAC-signed agent enrollment with timestamp validation, replay protection, audit logging, and persistence. `v0.4.0` added restart-safe JSON persistence with atomic writes and recovery tests. The previous release added reproducible version output and a tag-driven multi-platform release workflow. The verified local build and tests run on macOS. GitHub Actions validates Linux CI and release artifacts.
 
 ## Capability matrix
 
@@ -12,7 +12,7 @@
 | Topology storage and API | Minimal | topology endpoint and persistence tests | database transactions and link inference |
 | Audit logs and jobs | Minimal | API integration test | pagination, retention and durable state |
 | Plugin registry | Implemented | registry tests | signed bundles and lifecycle isolation |
-| Agent enrollment | Minimal | signature, expiry and replay tests | durable nonce revocation and key rotation |
+| Agent enrollment | Minimal | signature, expiry, replay and revocation tests | durable key rotation and external policy backend |
 | Approval gate | Minimal | gate tests | operator identity and policy backend |
 | Web UI | Minimal | embedded dashboard | interactive graph and job controls |
 | CI | Implemented | `.github/workflows/ci.yml` | coverage thresholds |
@@ -20,7 +20,7 @@
 
 ## Next milestone
 
-Add durable nonce revocation and key rotation for enrolled agents. Acceptance requires rotation tests, revoked-agent rejection, and a recovery procedure.
+Add enrollment key rotation and external policy integration. Acceptance requires overlapping-key rotation tests and explicit recovery documentation.
 
 ## Explicit limitations
 

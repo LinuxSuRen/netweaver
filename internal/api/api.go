@@ -24,6 +24,7 @@ type Server struct {
 	Store            *store.Store
 	Scanner          discovery.Scanner
 	EnrollmentSecret string
+	OperatorToken    string
 	nonceMu          sync.Mutex
 	seenNonces       map[string]time.Time
 }
@@ -34,6 +35,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/topology", func(w http.ResponseWriter, r *http.Request) { write(w, s.Store.Topology()) })
 	mux.HandleFunc("/api/v1/logs", func(w http.ResponseWriter, r *http.Request) { write(w, s.Store.Events()) })
 	mux.HandleFunc("/api/v1/jobs", func(w http.ResponseWriter, r *http.Request) { write(w, s.Store.Jobs()) })
+	mux.HandleFunc("/api/v1/agents/revoke", s.revokeAgent)
 	mux.HandleFunc("/api/v1/agents", func(w http.ResponseWriter, r *http.Request) { write(w, s.Store.Agents()) })
 	mux.HandleFunc("/api/v1/agents/register", s.registerAgent)
 	mux.HandleFunc("/api/v1/jobs/discover", s.discover)
@@ -127,4 +129,28 @@ func (s *Server) registerAgent(w http.ResponseWriter, r *http.Request) {
 	s.nonceMu.Unlock()
 	s.Store.Emit(model.Event{Time: time.Now().UTC(), Level: "info", Message: "agent registered: " + req.ID})
 	write(w, a)
+}
+
+func (s *Server) revokeAgent(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", 405)
+		return
+	}
+	if s.OperatorToken == "" || r.Header.Get("X-Approval-Token") != s.OperatorToken {
+		http.Error(w, "approval required", http.StatusUnauthorized)
+		return
+	}
+	var req struct {
+		ID string `json:"id"`
+	}
+	if json.NewDecoder(r.Body).Decode(&req) != nil || req.ID == "" {
+		http.Error(w, "invalid agent id", 400)
+		return
+	}
+	if err := s.Store.RevokeAgent(req.ID); err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	s.Store.Emit(model.Event{Time: time.Now().UTC(), Level: "warn", Message: "agent revoked: " + req.ID})
+	write(w, map[string]string{"status": "revoked", "id": req.ID})
 }

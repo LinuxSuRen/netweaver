@@ -6,3 +6,4 @@ probe_timeout_ms: 800
 data_file: data/netweaver.json
 
 enrollment_secret: change-me-in-production
+operator_token: change-me-operator
