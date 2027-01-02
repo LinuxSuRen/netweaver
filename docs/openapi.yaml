@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: Netweaver API
+  version: 1.2.0
+  description: Authorization-first network topology discovery API.
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /api/v1/health:
+    get: {responses: {'200': {description: Service health}}}
+  /api/v1/version:
+    get: {responses: {'200': {description: Build version}}}
+  /api/v1/topology:
+    get: {responses: {'200': {description: Current topology}}}
+  /api/v1/logs:
+    get: {responses: {'200': {description: Audit events}}}
+  /api/v1/agents:
+    get: {responses: {'200': {description: Enrolled agents}}}
+  /api/v1/jobs/discover:
+    post:
+      parameters:
+        - {name: X-API-Token, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targets]
+              properties:
+                targets: {type: array, items: {type: string}}
+      responses:
+        '200': {description: Discovery job accepted}
+        '401': {description: API token required}
+  /api/v1/agents/register:
+    post: {responses: {'200': {description: Agent enrolled}, '401': {description: Invalid signature}}}
+  /api/v1/agents/revoke:
+    post:
+      parameters:
+        - {name: X-Approval-Token, in: header, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Agent revoked}
+        '401': {description: Approval required}
+  /metrics:
+    get: {responses: {'200': {description: Prometheus metrics}}}
